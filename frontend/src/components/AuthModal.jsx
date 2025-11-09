@@ -1,122 +1,189 @@
+// import React, { useState } from 'react';
+// import { login } from '../api/api';
+
+// // ...existing imports...
+
+// const AuthModal = ({ onClose, onLogin, isDark }) => {
+//     const [formData, setFormData] = useState({
+//         email: 'employee1@test.com', // Pre-filled for testing
+//         password: 'employee123',      // Pre-filled for testing
+//         userType: 'employee'
+//     });
+//     const [error, setError] = useState('');
+//     const [loading, setLoading] = useState(false);
+
+//     const handleSubmit = async (e) => {
+//         e.preventDefault();
+//         setError('');
+//         setLoading(true);
+
+//         try {
+//             const response = await login(formData);
+//             console.log('Login successful:', response);
+
+//             if (response.status === 'success') {
+//                 onLogin(response.data.user.userType);
+//                 onClose();
+//             } else {
+//                 throw new Error('Invalid response format');
+//             }
+//         } catch (err) {
+//             console.error('Login failed:', err);
+//             setError(
+//                 err.response?.data?.message || 
+//                 err.message || 
+//                 'Authentication failed. Please try again.'
+//             );
+//         } finally {
+//             setLoading(false);
+//         }
+//     };
+
+//     // ...rest of the component code...
+
+
+
+//     return (
+//         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+//             <div className={`w-full max-w-md p-6 rounded-lg ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
+//                 <div className="flex justify-between items-center mb-4">
+//                     <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-800'}`}>
+//                         Test Login
+//                     </h2>
+//                     <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+//                         ×
+//                     </button>
+//                 </div>
+
+//                 {error && (
+//                     <div className="mb-4 p-3 rounded bg-red-100 text-red-600">
+//                         {error}
+//                     </div>
+//                 )}
+
+//                 <div className="mb-4 p-3 rounded bg-blue-100 text-blue-600">
+//                     Use the button below to login as a test user.
+//                 </div>
+
+//                 <form onSubmit={handleSubmit} className="space-y-4">
+//                     <select
+//                         value={formData.userType}
+//                         onChange={(e) => setFormData({...formData, userType: e.target.value})}
+//                         className="w-full p-2 rounded border"
+//                     >
+//                         <option value="employee">Employee</option>
+//                         <option value="employer">Employer</option>
+//                     </select>
+
+//                     <button
+//                         type="submit"
+//                         disabled={loading}
+//                         className={`w-full p-2 rounded ${
+//                             isDark ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-blue-500 hover:bg-blue-600'
+//                         } text-white ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+//                     >
+//                         {loading ? 'Logging in...' : 'Login as Test User'}
+//                     </button>
+//                 </form>
+//             </div>
+//         </div>
+//     );
+// };
+
+// export default AuthModal;
+
+
 import React, { useState } from 'react';
+import { login } from '../api/api';
 
-// Authentication Component
-const AuthModal = ({ show, onClose, onAuth, isDark, loading }) => {
-  const [isSignup, setIsSignup] = useState(false);
-  const [form, setForm] = useState({ email: '', password: '', name: '', role: 'user' });
+const AuthModal = ({ onClose, onLogin, isDark }) => {
+    const [formData, setFormData] = useState({
+        email: 'employee1@test.com', // Default to employee credentials
+        password: 'employee123',
+        userType: 'employee'
+    });
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    await onAuth({ ...form, isSignup });
-    setForm({ email: '', password: '', name: '', role: 'user' });
-  };
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+        setLoading(true);
 
-  if (!show) return null;
+        try {
+            console.log('Login attempt with formData:', formData); // Debug log
+            const response = await login(formData);
+            console.log('Login response:', response); // Debug log
 
-  return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-      <div className={`p-8 rounded-xl border-2 w-full max-w-md mx-4 ${isDark ? 'border-cyan-400/30 bg-slate-800' : 'border-slate-300 bg-white'}`}>
-        <h2 className={`text-xl font-bold mb-6 ${isDark ? 'text-cyan-300' : 'text-slate-700'}`}>
-          {isSignup ? 'Create Account' : 'Welcome Back'}
-        </h2>
+            if (response.status === 'success') {
+                onLogin(response.data.user.userType);
+                onClose();
+            } else {
+                throw new Error('Invalid response format');
+            }
+        } catch (err) {
+            console.error('Login failed:', err);
+            setError(
+                err.response?.data?.message || 
+                err.message || 
+                'Authentication failed. Please try again.'
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {isSignup && (
-            <>
-              <input
-                type="text"
-                placeholder="Full Name"
-                value={form.name}
-                onChange={(e) => setForm({...form, name: e.target.value})}
-                className={`w-full px-4 py-3 rounded-lg border ${
-                  isDark
-                    ? 'border-cyan-400/30 bg-slate-900/50 text-cyan-300 placeholder-cyan-500/50'
-                    : 'border-slate-300 bg-white text-slate-700 placeholder-slate-400'
-                } outline-none focus:border-cyan-400`}
-                required
-              />
-              <select
-                value={form.role}
-                onChange={(e) => setForm({...form, role: e.target.value})}
-                className={`w-full px-4 py-3 rounded-lg border ${
-                  isDark
-                    ? 'border-cyan-400/30 bg-slate-900/50 text-cyan-300'
-                    : 'border-slate-300 bg-white text-slate-700'
-                } outline-none focus:border-cyan-400`}
-              >
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
-                <option value="expert">Expert</option>
-              </select>
-            </>
-          )}
+    const handleUserTypeChange = (e) => {
+        const userType = e.target.value;
+        setFormData({
+            ...formData,
+            userType,
+            email: userType === 'employee' ? 'employee1@test.com' : 'employer1@test.com',
+            password: 'employee123' // Same password for both test accounts
+        });
+    };
 
-          <input
-            type="email"
-            placeholder="Email"
-            value={form.email}
-            onChange={(e) => setForm({...form, email: e.target.value})}
-            className={`w-full px-4 py-3 rounded-lg border ${
-              isDark
-                ? 'border-cyan-400/30 bg-slate-900/50 text-cyan-300 placeholder-cyan-500/50'
-                : 'border-slate-300 bg-white text-slate-700 placeholder-slate-400'
-            } outline-none focus:border-cyan-400`}
-            required
-          />
+    return (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className={`w-full max-w-md p-6 rounded-lg ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                        Login
+                    </h2>
+                    <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+                        ×
+                    </button>
+                </div>
 
-          <input
-            type="password"
-            placeholder="Password"
-            value={form.password}
-            onChange={(e) => setForm({...form, password: e.target.value})}
-            className={`w-full px-4 py-3 rounded-lg border ${
-              isDark
-                ? 'border-cyan-400/30 bg-slate-900/50 text-cyan-300 placeholder-cyan-500/50'
-                : 'border-slate-300 bg-white text-slate-700 placeholder-slate-400'
-            } outline-none focus:border-cyan-400`}
-            required
-          />
+                {error && (
+                    <div className="mb-4 p-3 rounded bg-red-100 text-red-600">
+                        {error}
+                    </div>
+                )}
 
-          <div className="flex gap-4">
-            <button
-              type="submit"
-              disabled={loading}
-              className={`flex-1 py-3 rounded-lg border-2 ${
-                isDark
-                  ? 'border-cyan-400/30 hover:border-cyan-400 text-cyan-400'
-                  : 'border-slate-300 hover:border-slate-400 text-slate-600'
-              } transition-colors ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              {loading ? 'Processing...' : (isSignup ? 'Sign Up' : 'Login')}
-            </button>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <select
+                        value={formData.userType}
+                        onChange={handleUserTypeChange}
+                        className="w-full p-2 rounded border"
+                    >
+                        <option value="employee">Employee</option>
+                        <option value="employer">Employer</option>
+                    </select>
 
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className={`px-6 py-3 rounded-lg border ${
-                isDark
-                  ? 'border-red-400/30 hover:border-red-400 text-red-400'
-                  : 'border-red-300 hover:border-red-400 text-red-600'
-              } transition-colors ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-
-        <button
-          onClick={() => setIsSignup(!isSignup)}
-          disabled={loading}
-          className={`mt-4 text-sm w-full text-center ${
-            isDark ? 'text-cyan-400 hover:text-cyan-300' : 'text-slate-600 hover:text-slate-500'
-          } transition-colors ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
-        >
-          {isSignup ? 'Already have an account? Login' : 'Need an account? Sign up'}
-        </button>
-      </div>
-    </div>
-  );
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        className={`w-full p-2 rounded ${
+                            isDark ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-blue-500 hover:bg-blue-600'
+                        } text-white ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    >
+                        {loading ? 'Logging in...' : 'Login'}
+                    </button>
+                </form>
+            </div>
+        </div>
+    );
 };
 
 export default AuthModal;

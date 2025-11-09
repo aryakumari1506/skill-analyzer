@@ -1,50 +1,112 @@
-from flask import Blueprint, request, jsonify
-from werkzeug.security import generate_password_hash, check_password_hash
-from flask_jwt_extended import create_access_token
-import datetime
-from models import users
+# from flask import Blueprint, request, jsonify
+# from flask_jwt_extended import create_access_token
+# from models import User
 
-auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
+# auth_bp = Blueprint('auth', __name__)
 
-@auth_bp.route("/signup", methods=["POST"])
-def signup():
-    data = request.json or {}
-    email = data.get("email")
-    password = data.get("password")
-    name = data.get("name", "")
+# @auth_bp.route('/api/auth/login', methods=['POST'])
+# def login():
+#     try:
+#         data = request.get_json()
+#         print("Login attempt:", {
+#             'email': data.get('email'),
+#             'userType': data.get('userType')
+#         })  # Debug log
 
-    if not email or not password:
-        return jsonify({"msg": "email and password required"}), 400
+#         # Find user using mongoengine
+#         user = User.objects(email=data['email']).first()
+        
+#         if not user:
+#             return jsonify({
+#                 "ok": False,
+#                 "message": "User not found"
+#             }), 401
 
-    if users.find_one({"email": email}):
-        return jsonify({"msg": "user exists"}), 409
+#         if user.user_type != data['userType']:
+#             return jsonify({
+#                 "ok": False,
+#                 "message": f"Invalid user type. Account is registered as {user.user_type}"
+#             }), 401
 
-    user_doc = {
-        "email": email,
-        "password": generate_password_hash(password, method="pbkdf2:sha256"),
-        "name": name,
-        "createdAt": datetime.datetime.utcnow(),
-        "profiles": [],
-        "history": []
-    }
-    users.insert_one(user_doc)
-    return jsonify({"msg": "user created"}), 201
+#         # For test accounts, use direct password comparison
+#         if data['password'] != 'employee123':  # Only for testing!
+#             return jsonify({
+#                 "ok": False,
+#                 "message": "Invalid password"
+#             }), 401
 
-@auth_bp.route("/login", methods=["POST"])
+#         token = create_access_token(identity=str(user.id))
+        
+#         return jsonify({
+#             "ok": True,
+#             "access_token": token,
+#             "user": {
+#                 "id": str(user.id),
+#                 "email": user.email,
+#                 "userType": user.user_type,
+#                 "company_name": user.company_name
+#             }
+#         }), 200
+
+#     except Exception as e:
+#         print("Login error:", str(e))
+#         return jsonify({
+#             "ok": False,
+#             "message": "Server error during login"
+#         }), 500
+
+
+@auth_bp.route('/api/auth/login', methods=['POST'])
 def login():
-    data = request.json or {}
-    email = data.get("email")
-    password = data.get("password")
+    try:
+        data = request.get_json()
+        print(f"Login attempt: email={data.get('email')}, userType={data.get('userType')}")
 
-    if not email or not password:
-        return jsonify({"msg": "email and password required"}), 400
+        # Find user
+        user = User.objects(email=data.get('email')).first()
+        
+        if not user:
+            print(f"User not found: {data.get('email')}")
+            return jsonify({
+                "ok": False,
+                "message": "User not found"
+            }), 401
 
-    user = users.find_one({"email": email})
-    if not user or not check_password_hash(user["password"], password):
-        return jsonify({"msg": "invalid credentials"}), 401
+        print(f"Found user: {user.email}, type={user.user_type}")
 
-    access_token = create_access_token(identity=str(user["_id"]))
-    return jsonify({
-        "access_token": access_token,
-        "user": {"email": user["email"], "name": user.get("name", "")}
-    })
+        # Verify user type
+        if user.user_type != data.get('userType'):
+            print(f"User type mismatch: expected {data.get('userType')}, got {user.user_type}")
+            return jsonify({
+                "ok": False,
+                "message": f"Invalid user type. Account is registered as {user.user_type}"
+            }), 401
+
+        # Verify the password using check_password_hash
+        if not check_password_hash(user.password, data.get('password')):
+            print("Invalid password")
+            return jsonify({
+                "ok": False,
+                "message": "Invalid password"
+            }), 401
+
+        # Create token
+        token = create_access_token(identity=str(user.id))
+        
+        return jsonify({
+            "ok": True,
+            "access_token": token,
+            "user": {
+                "id": str(user.id),
+                "email": user.email,
+                "userType": user.user_type,
+                "company_name": user.company_name
+            }
+        }), 200
+
+    except Exception as e:
+        print(f"Login error: {str(e)}")
+        return jsonify({
+            "ok": False,
+            "message": "Server error during login"
+        }), 500

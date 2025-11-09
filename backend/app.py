@@ -65,6 +65,71 @@ MONGO_DBNAME = os.getenv("MONGO_DBNAME", "skill_graph_db")
 client = MongoClient(MONGO_URI)
 db = client[MONGO_DBNAME]
 
+# def init_dummy_users():
+#     try:
+#         print("Initializing test users...")
+#         # Clear existing users
+#         db.users.delete_many({})
+        
+#         # Create test users with hashed passwords
+#         test_users = [
+#             {
+#                 'email': 'employer1@test.com',
+#                 'password': generate_password_hash('employer123'),  # Hash the password
+#                 'user_type': 'employer',
+#                 'company_name': 'Tech Corp'
+#             },
+#             {
+#                 'email': 'employee1@test.com',
+#                 'password': generate_password_hash('employee123'),  # Hash the password
+#                 'user_type': 'employee'
+#             }
+#         ]
+        
+#         # Insert users into the database
+#         for user in test_users:
+#             db.users.insert_one(user)
+#             print(f"Created user: {user['email']} ({user['user_type']})")
+        
+#         print("\nTest Credentials:")
+#         print("Employer: employer1@test.com / employee123")
+#         print("Employee: employee1@test.com / employee123")
+        
+#     except Exception as e:
+#         print(f"Error creating test users: {str(e)}")
+
+def init_dummy_users():
+    try:
+        print("Initializing test users...")
+        # Clear existing users
+        db.users.delete_many({})
+        
+        # Create test users with hashed passwords
+        test_users = [
+            {
+                'email': 'employer1@test.com',
+                'password': generate_password_hash('employee123'),  # Hash the password
+                'user_type': 'employer',
+                'company_name': 'Tech Corp'
+            },
+            {
+                'email': 'employee1@test.com',
+                'password': generate_password_hash('employee123'),  # Hash the password
+                'user_type': 'employee'
+            }
+        ]
+        
+        # Insert users into the database
+        for user in test_users:
+            db.users.insert_one(user)
+            print(f"Created user: {user['email']} ({user['user_type']})")
+        
+        print("\nTest Credentials:")
+        print("Employer: employer1@test.com / employee123")
+        print("Employee: employee1@test.com / employee123")
+        
+    except Exception as e:
+        print(f"Error creating test users: {str(e)}")
 # Create unique index on email field
 try:
     db.users.create_index("email", unique=True)
@@ -589,24 +654,63 @@ def search_jobs():
     ]
 
     return jsonify({"jobs": jobs})
+
+
 @app.route("/api/auth/login", methods=["POST"])
 def login():
-    data = request.json or {}
-    email, password = data.get("email"), data.get("password")
-    user = db.users.find_one({"email": email})
-    if not user or not check_password_hash(user["password"], password):
-        return jsonify({"ok": False, "msg": "Invalid credentials"}), 401
-    token = create_access_token(identity=str(user["_id"]))
-    return jsonify({
-        "ok": True,
-        "access_token": token,
-        "user": {
-            "id": str(user["_id"]),
-            "email": user["email"],
-            "name": user.get("name", ""),
-            "role": user.get("role", "user")
-        }
-    })
+    try:
+        data = request.get_json()
+        print("Login attempt:", {
+            'email': data.get('email'),
+            'userType': data.get('userType')
+        })
+
+        # Find the user by email
+        user = db.users.find_one({"email": data.get('email')})
+        
+        if not user:
+            print("User not found")
+            return jsonify({
+                "ok": False,
+                "message": "User not found"
+            }), 401
+
+        # Check if the user type matches
+        if user['user_type'] != data.get('userType'):
+            print(f"User type mismatch: expected {data.get('userType')}, got {user['user_type']}")
+            return jsonify({
+                "ok": False,
+                "message": f"Invalid user type. Account is registered as {user['user_type']}"
+            }), 401
+
+        # Verify the password using check_password_hash
+        if not check_password_hash(user['password'], data.get('password')):
+            print("Invalid password")
+            return jsonify({
+                "ok": False,
+                "message": "Invalid password"
+            }), 401
+
+        # Generate a JWT token
+        token = create_access_token(identity=str(user['_id']))
+        
+        return jsonify({
+            "ok": True,
+            "access_token": token,
+            "user": {
+                "id": str(user['_id']),
+                "email": user['email'],
+                "userType": user['user_type'],
+                "company_name": user.get('company_name')
+            }
+        }), 200
+
+    except Exception as e:
+        print(f"Login error: {str(e)}")
+        return jsonify({
+            "ok": False,
+            "message": "Server error during login"
+        }), 500
 
 @app.route("/api/auth/me", methods=["GET"])
 @jwt_required()
@@ -924,7 +1028,9 @@ def internal_error(_):
     return jsonify({"ok": False, "msg": "Internal server error"}), 500
 
 if __name__ == "__main__":
+    init_dummy_users()  # Add this line
     app.run(debug=True, port=5000, use_reloader=False)
 
 # Register job routes
 app.register_blueprint(jobs, url_prefix='/api/jobs')
+
