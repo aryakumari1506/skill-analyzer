@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from "./ui/badge";
 import { ScrollArea } from "./ui/scroll-area";
 import MessagingPanel from "./MessagingPanel"; // Assuming this is for active chats, not requests
+import CandidateComparison from "./CandidateComparison";
 
 const EmployerDashboard = ({ isDark, user }) => {
   const [activeTab, setActiveTab] = useState('jobs'); 
@@ -543,15 +544,17 @@ const EmployerDashboard = ({ isDark, user }) => {
 
       {/* Job Applicants Dialog */}
       <Dialog open={showJobApplicants} onOpenChange={setShowJobApplicants}>
-        <DialogContent className={`${cardBg} ${cardBorder} max-w-3xl max-h-[80vh]`}>
-          <DialogHeader>
-            <DialogTitle className={primaryTextColor}>
-              Applicants for "{selectedJob?.title}"
-            </DialogTitle>
-            <DialogDescription className={secondaryTextColor}>
-              Review candidates who have applied to this job.
-            </DialogDescription>
-          </DialogHeader>
+  <DialogContent className={`${cardBg} ${cardBorder} max-w-4xl max-h-[80vh]`}>
+    <DialogHeader>
+      <DialogTitle className={primaryTextColor}>
+        Applicants for "{selectedJob?.title}"
+      </DialogTitle>
+      <DialogDescription className={secondaryTextColor}>
+        Review candidates and compare their qualifications
+      </DialogDescription>
+    </DialogHeader>
+    <CandidateComparison jobId={selectedJob?.id} isDark={isDark} />
+  
 
           {loading ? (
             <div className="flex justify-center items-center py-8">

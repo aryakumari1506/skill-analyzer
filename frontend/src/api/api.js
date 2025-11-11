@@ -156,3 +156,8 @@ export const connectSocket = (userId) => {
 };
 
 export const getSocket = () => socket;
+
+// Add this with your other API calls
+
+export const compareJobCandidates = (jobId, candidateIds) =>
+  api.post('/employer/compare-candidates', { job_id: jobId, candidate_ids: candidateIds }).then(res => res.data);

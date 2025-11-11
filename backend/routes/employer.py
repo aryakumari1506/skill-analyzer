@@ -318,3 +318,113 @@ def update_application_status(job_id, candidate_id):
     except Exception as e:
         print(f"Error updating application status: {e}")
         return jsonify({"msg": "Failed to update status", "error": str(e)}), 500
+
+
+# Add this new route for candidate comparison
+
+@employer_bp.route("/compare-candidates", methods=["POST"])
+@jwt_required()
+def compare_candidates():
+    """Compare multiple candidates for a job"""
+    user_id = get_jwt_identity()
+    
+    try:
+        data = request.get_json() or {}
+        candidate_ids = data.get("candidate_ids", [])
+        job_id = data.get("job_id")
+        
+        if not candidate_ids or len(candidate_ids) < 2:
+            return jsonify({"msg": "At least 2 candidates required for comparison"}), 400
+        
+        if not job_id:
+            return jsonify({"msg": "Job ID required"}), 400
+        
+        # Verify job belongs to employer
+        try:
+            job = JobPosting.objects(id=ObjectId(job_id), posted_by=user_id).first()
+        except:
+            return jsonify({"msg": "Invalid job ID"}), 400
+        
+        if not job:
+            return jsonify({"msg": "Job not found or unauthorized"}), 404
+        
+        # Collect candidate data
+        candidates_data = []
+        for app in job.applicants:
+            if str(app.candidate_id) in candidate_ids:
+                candidate = User.objects(id=ObjectId(app.candidate_id)).first()
+                if candidate:
+                    ats_score = int(app.ats_score.rstrip('%')) if app.ats_score and '%' in app.ats_score else 0
+                    candidates_data.append({
+                        "id": str(app.candidate_id),
+                        "name": app.candidate_name,
+                        "email": app.candidate_email,
+                        "ats_score": ats_score,
+                        "matched_skills": app.matched_skills or [],
+                        "missing_skills": app.missing_skills or [],
+                        "matched_count": len(app.matched_skills or []),
+                        "missing_count": len(app.missing_skills or []),
+                        "applied_at": app.applied_at.isoformat() if app.applied_at else None,
+                        "status": app.status
+                    })
+        
+        if not candidates_data:
+            return jsonify({"msg": "No matching candidates found"}), 404
+        
+        # Sort by ATS score
+        candidates_data.sort(key=lambda x: x["ats_score"], reverse=True)
+        
+        # Calculate comparison metadata
+        comparison_metadata = {
+            "total_candidates": len(candidates_data),
+            "top_candidate": candidates_data[0] if candidates_data else None,
+            "avg_ats_score": int(sum(c["ats_score"] for c in candidates_data) / len(candidates_data)) if candidates_data else 0,
+            "job_title": job.title,
+            "job_skills_count": len(job.skills_required or [])
+        }
+        
+        return jsonify({
+            "ok": True,
+            "candidates": candidates_data,
+            "comparison_metadata": comparison_metadata
+        }), 200
+        
+    except Exception as e:
+        print(f"Error comparing candidates: {e}")
+        return jsonify({"msg": "Failed to compare candidates", "error": str(e)}), 500
+
+
+@employer_bp.route("/sent-requests", methods=["GET"])
+@jwt_required()
+def get_sent_requests():
+    """Get messaging requests sent by employer"""
+    user_id = get_jwt_identity()
+    employer = User.objects(id=user_id, role="employer").first()
+    
+    if not employer:
+        return jsonify({"msg": "Not authorized"}), 403
+    
+    try:
+        # Find all candidates who have requests from this employer
+        requests = []
+        candidates = User.objects(role="employee")
+        
+        for candidate in candidates:
+            for req in candidate.messaging_requests:
+                if str(req.from_user_id) == str(user_id):
+                    requests.append({
+                        "id": str(req.id) if hasattr(req, 'id') else str(candidate.id),
+                        "candidate_id": str(candidate.id),
+                        "candidate_name": req.from_user_name,
+                        "candidate_email": req.from_user_email,
+                        "job_id": str(req.job_id) if req.job_id else None,
+                        "job_title": req.job_title,
+                        "message": req.initial_message,
+                        "status": req.status,
+                        "sent_at": req.created_at.isoformat() if hasattr(req, 'created_at') else None
+                    })
+        
+        return jsonify({"sent_requests": requests}), 200
+    except Exception as e:
+        print(f"Error fetching sent requests: {e}")
+        return jsonify({"error": str(e)}), 500

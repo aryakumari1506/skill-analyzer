@@ -287,3 +287,77 @@ def get_job_outlook():
     }
 
     return jsonify({"success": True, "data": outlook_data}), 200
+
+
+
+# Update the apply_to_job function to properly calculate ATS scores
+
+@jobs_bp.route("/apply/<job_id>", methods=["POST"])
+@jwt_required()
+def apply_to_job(job_id):
+    try:
+        user_id = get_jwt_identity()
+        if not user_id:
+            return jsonify({"msg": "Invalid or missing JWT token"}), 401
+
+        candidate = User.objects(id=ObjectId(user_id), role__iexact="employee").first()
+        if not candidate:
+            return jsonify({"msg": "Not authorized. Candidate role required."}), 403
+
+        # Get candidate's skills from resume analysis
+        candidate_skills = set()
+        if candidate.last_resume_analysis:
+            candidate_skills = set([s.lower() for s in (candidate.last_resume_analysis.extracted_skills or [])])
+        
+        # If no resume, use user's skills profile
+        if not candidate_skills:
+            candidate_skills = set([s.lower() for s in (candidate.skills or [])])
+
+        job = JobPosting.objects(id=ObjectId(job_id)).first()
+        if not job:
+            return jsonify({"msg": "Job not found"}), 404
+
+        # Check if already applied
+        if any(str(app.candidate_id) == str(user_id) for app in job.applicants):
+            return jsonify({"msg": "You have already applied to this job"}), 400
+
+        required_skills = set([s.lower() for s in (job.skills_required or [])])
+        
+        # Calculate ATS score properly
+        if required_skills:
+            matched_skills = list(candidate_skills & required_skills)
+            missing_skills = list(required_skills - candidate_skills)
+            # ATS score based on matched vs required
+            ats_score = int((len(matched_skills) / len(required_skills)) * 100)
+        else:
+            matched_skills = list(candidate_skills)
+            missing_skills = []
+            ats_score = 100  # If no skills required, assume 100%
+
+        application = CandidateApplication(
+            candidate_id=str(user_id),
+            candidate_name=candidate.name,
+            candidate_email=candidate.email,
+            resume_text="",
+            user_skills=list(candidate_skills),
+            gemini_skills=getattr(candidate.last_resume_analysis, 'gemini_skills', []) or [],
+            ats_score=f"{ats_score}%",
+            matched_skills=matched_skills,
+            missing_skills=missing_skills,
+            applied_at=datetime.now(timezone.utc),
+            status="Pending"
+        )
+
+        job.applicants.append(application)
+        job.save()
+        
+        return jsonify({
+            "msg": "Application submitted successfully!",
+            "ats_score": ats_score,
+            "matched_skills": matched_skills,
+            "missing_skills": missing_skills,
+            "match_percentage": f"{ats_score}%"
+        }), 201
+    except Exception as e:
+        print(f"Error applying to job: {e}")
+        return jsonify({"error": str(e)}), 500
